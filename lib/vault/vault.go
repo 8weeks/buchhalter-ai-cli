@@ -21,7 +21,7 @@ func GetProvider(provider, binary, base, tag string, logger *slog.Logger) (*Prov
 
 // DetermineBinary determines the binary to use for the 1Password CLI.
 // If the binaryPath is set, it will check if the binary exists and is executable.
-// If the binaryPath is empty, it will try to find the binary using the which command.
+// If the binaryPath is empty, it will try to find the binary in the system PATH.
 func DetermineBinary(binaryPath string) (string, error) {
 	var err error
 
@@ -50,23 +50,13 @@ func DetermineBinary(binaryPath string) (string, error) {
 		return fullBinaryPath, nil
 	}
 
-	// Find binary
-	// TODO Check if this works on Windows or if we need to limit it to Linux and macOS
-	whichOutput, err := exec.Command("which", BINARY_NAME_1PASSWORD).Output()
+	// Find binary using exec.LookPath for cross-platform support (Windows, Linux, macOS)
+	foundBinary, err := exec.LookPath(BINARY_NAME_1PASSWORD)
 	if err != nil {
-		return "", CommandExecutionError{
-			Code: CommandExecutionErrorCode,
-			Cmd:  fmt.Sprintf("which %s", BINARY_NAME_1PASSWORD),
-			Err:  err,
-		}
-	}
-
-	foundBinary := strings.TrimSpace(string(whichOutput))
-	if len(foundBinary) == 0 {
 		return "", ProviderNotInstalledError{
 			Code: ProviderNotInstalledErrorCode,
 			Cmd:  BINARY_NAME_1PASSWORD,
-			Err:  fmt.Errorf("could not find executable \"%s\"", BINARY_NAME_1PASSWORD),
+			Err:  fmt.Errorf("could not find executable \"%s\" in PATH", BINARY_NAME_1PASSWORD),
 		}
 	}
 
